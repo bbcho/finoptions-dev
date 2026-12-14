@@ -127,6 +127,7 @@ testsBi = [
 
 
 def test_binomial_spread():
+    """Call prices from Haug, The Complete Guide to Option Pricing Formulas, 2nd ed., Table 7-4."""
 
     for i, test in enumerate(testsBi):
 
@@ -211,6 +212,7 @@ testsApprox = [
 
 
 def test_approx_spread():
+    """Call prices from Haug, The Complete Guide to Option Pricing Formulas, 2nd ed., Table 5-6."""
 
     for i, test in enumerate(testsApprox):
 

@@ -1,12 +1,22 @@
+import numdifftools as _nd
 import numpy as _np
+
 from ..base import GreeksFDM, _FDMOption
 
 
 class _SpreadGreeks(GreeksFDM):
+    def _s2_derivative(self, call, n):
+        spot = self._opt._S2
+        step = None
+        if self._opt.get_params().get("option") == 8:
+            # The default absolute bump can hit or cross zero in the ratio denominator.
+            step = _nd.MaxStepGenerator(base_step=0.01, step_nom=abs(spot))
+        return self._derivative("S2", spot, call, n=n, step=step)
+
     def delta(self, call: bool = True) -> dict:
         return {
             "S1": self._derivative("S1", self._opt._S1, call),
-            "S2": self._derivative("S2", self._opt._S2, call),
+            "S2": self._s2_derivative(call, n=1),
         }
 
     def vega(self, call: bool = True) -> dict:
@@ -26,7 +36,7 @@ class _SpreadGreeks(GreeksFDM):
     def gamma(self, call: bool = True) -> dict:
         return {
             "S1": self._derivative("S1", self._opt._S1, call, n=2),
-            "S2": self._derivative("S2", self._opt._S2, call, n=2),
+            "S2": self._s2_derivative(call, n=2),
         }
 
 
@@ -106,9 +116,10 @@ class BionomialSpreadAllTypes(_FDMOption):
             P: max( 0, K - (Q2*S2 + Q1*S1) )
         option == 7:
             Options to exchange one asset for another
-            max( 0, Q2*S2 - Q1*S1 )
+            C: max( 0, Q2*S2 - Q1*S1 )
+            P: max( 0, Q1*S1 - Q2*S2 )
         option == 8:
-            Relative performance options
+            Relative performance options (Q2*S2 must be nonzero)
             C: max( 0, (Q1*S1)/(Q2*S2) - K )
             P: max( 0, K - (Q1*S1)/(Q2*S2) )
         option == 9:
@@ -135,7 +146,7 @@ class BionomialSpreadAllTypes(_FDMOption):
 
     References
     ----------
-    [1] Haug E.G., The Complete Guide to Option Pricing Formulas
+    [1] Haug E.G., The Complete Guide to Option Pricing Formulas, 2nd ed., section 7.5.
     """
     __name__ = "BionomialSpreadOption"
     __title__ = "Rubinstein Binomial Tree Spread Option Model"
@@ -159,6 +170,9 @@ class BionomialSpreadAllTypes(_FDMOption):
         otype: str = "european",
         n: int = 5,
     ):
+        if option == 8 and (Q2 == 0 or S2 == 0):
+            raise ValueError("Relative performance requires a nonzero denominator Q2 * S2")
+
         self._S1 = S1
         self._S2 = S2
         self._Q1 = Q1
@@ -245,8 +259,9 @@ class BionomialSpreadAllTypes(_FDMOption):
             return _np.maximum(0, z*((Q1*S1 + Q2*S2) - K))
         elif option == 7: # Exchange option
             return _np.maximum(0, z*(Q2*S2 - Q1*S1))
-        elif option == 8: # Outperformance option
-            return _np.maximum(0, z*((Q1*S1 / Q2*S2) - K))
+        elif option == 8:  # Relative performance option
+            ratio = (Q1 * S1) / (Q2 * S2)
+            return _np.maximum(0, z * (ratio - K))
         elif option == 9: # Product option
             return _np.maximum(0, z*((Q1*S1 * Q2*S2) - K))
         

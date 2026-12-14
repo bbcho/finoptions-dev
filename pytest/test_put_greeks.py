@@ -141,7 +141,7 @@ def spread_vega(model, params, price):
 @pytest.mark.parametrize("style", ["american", "european"])
 @pytest.mark.parametrize(
     "payoff, strike",
-    [(1, 3), (2, 100), (3, 100), (4, 100), (5, 100), (6, 200), (7, 0), (8, 10000), (9, 10000)],
+    [(1, 3), (2, 100), (3, 100), (4, 100), (5, 100), (6, 200), (7, 0), (8, 1), (9, 10000)],
 )
 def test_spread_tree_put_greeks_follow_each_payoff(style, payoff, strike):
     """Compare with central differences of independently repriced puts on the same grid."""
