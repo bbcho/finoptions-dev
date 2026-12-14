@@ -2,7 +2,8 @@
 
 Python implementation of the R package fOptions for use in energy trading. Changes include coverting the package to OOP as well as Finite Difference Methods for Option greeks for all Options.
 
-To install package run:
+Install finoptions with Python 3.7 or newer. On Python 3.10 and newer,
+finoptions requires NumPy 2 or later.
 
 ```
 pip install finoptions
@@ -58,6 +59,20 @@ opt.greeks() # to get the greeks for the option
 - Roll-Geske-Whaley Calls on Dividend Paying Stocks
 - Barone-Adesi and Whaley Approximation
 - The Bjerksund and Stensland (1993) American Approximation Option
+
+For `BAWAmericanApproxOption` and `BSAmericanApproxOption`, pass `call=False`
+to calculate put Greeks. Calls remain the default. Vega measures
+the price change per unit of volatility. Divide it by 100 to estimate the
+effect of a one percentage point change.
+
+```python
+from finoptions.basic_american_options import BAWAmericanApproxOption
+
+option = BAWAmericanApproxOption(S=85, K=100, t=1, r=0.06, b=0.06, sigma=0.2)
+put_greeks = option.greeks(call=False)
+option.gamma(call=False)  # 0.047562...
+option.vega(call=False)   # 10.5590...
+```
 
 ### Garch Options
 - The Heston-Nandi Garch Option Model

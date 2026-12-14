@@ -1,4 +1,0 @@
-recursive-include finoptions *.csv
-recursive-include finoptions *.docx
-recursive-include finoptions *.py
-recursive-include finoptions *.zip
