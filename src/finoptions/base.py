@@ -9,6 +9,8 @@ from scipy.optimize import root_scalar as _root_scalar
 from scipy.optimize import root as _root
 import scipy.optimize as _opt
 
+from .utils import docstring_from as _docstring_from
+
 
 class _Base(ABC):
     def __init__(self):
@@ -151,32 +153,23 @@ class GreeksFDM:
     """
 
     def __init__(self, opt):
+        self._opt = opt
 
-        if True:  # issubclass(opt, Option):
-            self._opt = opt
-        else:
-            raise ValueError(
-                f"Parameter opt is not of the Option class, it is of the {type(opt)} class"
-            )
+    @staticmethod
+    def _price(opt, call):
+        price = opt.call() if call else opt.put()
+        # Bjerksund-Stensland also returns the exercise trigger.
+        return price["OptionPrice"] if isinstance(price, dict) else price
 
-    def _make_partial_der(self, wrt, call, opt, **kwargs):
-        """
-        Create monad from Option methods call and put for use
-        in calculating the partial derivatives or greeks with
-        respect to wrt.
-        """
+    def _derivative(self, wrt, value, call, n=1, step=None):
+        def price_at(x):
+            option = self._opt.copy()
+            option.set_param(wrt, x)
+            return self._price(option, call)
 
-        def _func(x):
-            tmp = opt.copy()
-            tmp.set_param(wrt, x)
-            if call == True:
-                return tmp.call()
-            else:
-                return tmp.put()
-
-        fd = _nd.Derivative(_func, **kwargs)
-
-        return fd
+        derivative = _nd.Derivative(price_at, n=n, step=step)
+        # Unbox scalar results while preserving array inputs.
+        return derivative(value) * 1
 
     def delta(self, call: bool = True):
         """
@@ -191,10 +184,7 @@ class GreeksFDM:
         -------
         float
         """
-        fd = self._make_partial_der("S", call, self._opt, n=1)
-
-        # multiple by 1 to return float vs array for single element arrays. Multi-element arrays returned as normal
-        return fd(self._opt._S) * 1
+        return self._derivative("S", self._opt._S, call)
 
     def theta(self, call: bool = True):
         """
@@ -209,28 +199,16 @@ class GreeksFDM:
         -------
         float
         """
-        fd = self._make_partial_der("t", call, self._opt, n=1, step=1 / 252)
+        return -self._derivative("t", self._opt._t, call, step=1 / 252)
 
-        # multiple by 1 to return float vs array for single element arrays. Multi-element arrays returned as normal
-        return fd(self._opt._t) * -1
+    def vega(self, call: bool = True):
+        """Return the volatility derivative of the call price, or the put if call=False."""
+        return self._vega("sigma", self._opt._sigma, call)
 
-    def vega(self):
-        """
-        Method to return vega greek for either call or put options using Finite Difference Methods.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        float
-        """
-        # same for both call and put options
-        fd = self._make_partial_der("sigma", True, self._opt, n=1)
-
-        # multiple by 1 to return float vs array for single element arrays. Multi-element arrays returned as normal
-        return fd(self._opt._sigma) * 1
+    def _vega(self, wrt, sigma, call):
+        # Adaptive bumps can cross payoff boundaries on a discrete tree.
+        step = None if call else _np.maximum(abs(sigma) * 1e-4, 1e-6)
+        return self._derivative(wrt, sigma, call, step=step)
 
     def rho(self, call: bool = True):
         """
@@ -246,10 +224,7 @@ class GreeksFDM:
         float
         """
         # This only works if the cost to carry b is zero....
-        fd = self._make_partial_der("r", call, self._opt, n=1)
-
-        # multiple by 1 to return float vs array for single element arrays. Multi-element arrays returned as normal
-        return fd(self._opt._r) * 1
+        return self._derivative("r", self._opt._r, call)
 
     def lamb(self, call: bool = True):
         """
@@ -264,52 +239,23 @@ class GreeksFDM:
         -------
         float
         """
-        if call == True:
-            price = self._opt.call()
-        else:
-            price = self._opt.put()
+        price = self._price(self._opt, call)
         return self.delta(call=call) * self._opt._S / price
 
-    def gamma(self):
-        """
-        Method to return gamma greek for either call or put options using Finite Difference Methods.
+    def gamma(self, call: bool = True):
+        """Return the second spot derivative of the call price, or the put if call=False."""
+        return self._derivative("S", self._opt._S, call, n=2)
 
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        float
-        """
-        # same for both call and put options
-        fd = self._make_partial_der("S", True, self._opt, n=2)
-
-        # multiple by 1 to return float vs array for single element arrays. Multi-element arrays returned as normal
-        return fd(self._opt._S) * 1
-
-    def greeks(self, call: bool = True):
-        """
-        Method to return greeks as a dictiontary for either call or put options using Finite Difference Methods.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        float
-        """
-        gk = {
+    def greeks(self, call: bool = True) -> dict:
+        """Return all six Greeks for the call by default, or the put if call=False."""
+        return {
             "delta": self.delta(call),
             "theta": self.theta(call),
-            "vega": self.vega(),
+            "vega": self.vega(call),
             "rho": self.rho(call),
             "lambda": self.lamb(call),
-            "gamma": self.gamma(),
+            "gamma": self.gamma(call),
         }
-
-        return gk
 
 
 class Option(Derivative):
@@ -575,3 +521,35 @@ class Option(Derivative):
                 ).root
 
         return sol
+
+
+class _FDMOption(Option):
+    """Option with all six Greeks supplied by its finite-difference calculator."""
+
+    @_docstring_from(GreeksFDM.delta)
+    def delta(self, call: bool = True):
+        return self._greeks.delta(call=call)
+
+    @_docstring_from(GreeksFDM.theta)
+    def theta(self, call: bool = True):
+        return self._greeks.theta(call=call)
+
+    @_docstring_from(GreeksFDM.vega)
+    def vega(self, call: bool = True):
+        return self._greeks.vega(call=call)
+
+    @_docstring_from(GreeksFDM.rho)
+    def rho(self, call: bool = True):
+        return self._greeks.rho(call=call)
+
+    @_docstring_from(GreeksFDM.lamb)
+    def lamb(self, call: bool = True):
+        return self._greeks.lamb(call=call)
+
+    @_docstring_from(GreeksFDM.gamma)
+    def gamma(self, call: bool = True):
+        return self._greeks.gamma(call=call)
+
+    @_docstring_from(GreeksFDM.greeks)
+    def greeks(self, call: bool = True):
+        return self._greeks.greeks(call=call)

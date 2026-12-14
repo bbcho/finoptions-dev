@@ -1,9 +1,36 @@
 import numpy as _np
-from ..base import GreeksFDM, Option as _Option
-from ..utils import docstring_from
+from ..base import GreeksFDM, _FDMOption
 
 
-class BionomialSpreadAllTypes(_Option):
+class _SpreadGreeks(GreeksFDM):
+    def delta(self, call: bool = True) -> dict:
+        return {
+            "S1": self._derivative("S1", self._opt._S1, call),
+            "S2": self._derivative("S2", self._opt._S2, call),
+        }
+
+    def vega(self, call: bool = True) -> dict:
+        return {
+            "sigma1": self._vega("sigma1", self._opt._sigma1, call),
+            "sigma2": self._vega("sigma2", self._opt._sigma2, call),
+        }
+
+    def lamb(self, call: bool = True) -> dict:
+        price = self._price(self._opt, call)
+        delta = self.delta(call)
+        return {
+            "S1": delta["S1"] * self._opt._S1 / price,
+            "S2": delta["S2"] * self._opt._S2 / price,
+        }
+
+    def gamma(self, call: bool = True) -> dict:
+        return {
+            "S1": self._derivative("S1", self._opt._S1, call, n=2),
+            "S2": self._derivative("S2", self._opt._S2, call, n=2),
+        }
+
+
+class BionomialSpreadAllTypes(_FDMOption):
     """
     Rubinstein (1994) published a method to construct a 3-dimensional binomial 
     model that can be used to price most types of options that depend on two 
@@ -156,7 +183,7 @@ class BionomialSpreadAllTypes(_Option):
         self._u = _np.exp(self._mu1 * self._dt + self._sigma1 * _np.sqrt(self._dt))
         self._d = _np.exp(self._mu1 * self._dt - self._sigma1 * _np.sqrt(self._dt))
 
-        self._greeks = GreeksFDM(self)
+        self._greeks = _SpreadGreeks(self)
 
     def _calc_price(self, z, n, otype, tree):
         # fmt: off
@@ -280,81 +307,6 @@ class BionomialSpreadAllTypes(_Option):
         """
         z = -1
         return self._calc_price(z, self._n, self._otype, tree)
-
-    @docstring_from(GreeksFDM.delta)
-    def delta(self, call: bool = True):
-        
-        fd1 = self._greeks._make_partial_der("S1", call, self, n=1)
-        fd2 = self._greeks._make_partial_der("S2", call, self, n=1)
-
-        # multiple by 1 to return float vs array for single element arrays. Multi-element arrays returned as normal
-        out = dict(
-            S1 = fd1(self._S1) * 1,
-            S2 = fd2(self._S2) * 1,
-        )
-
-        return out
-
-    @docstring_from(GreeksFDM.theta)
-    def theta(self, call: bool = True):
-        return self._greeks.theta(call=call)
-
-    @docstring_from(GreeksFDM.vega)
-    def vega(self):
-        # same for both call and put options
-        fd1 = self._greeks._make_partial_der("sigma1", True, self, n=1)
-        fd2 = self._greeks._make_partial_der("sigma2", True, self, n=1)
-
-        out = dict(
-            sigma1 = fd1(self._sigma1) * 1,
-            sigma2 = fd2(self._sigma2) * 1
-        )
-
-        # multiple by 1 to return float vs array for single element arrays. Multi-element arrays returned as normal
-        return out
-
-    @docstring_from(GreeksFDM.rho)
-    def rho(self, call: bool = True):
-        return self._greeks.rho(call=call)
-
-    @docstring_from(GreeksFDM.lamb)
-    def lamb(self, call: bool = True):
-        if call == True:
-            price = self.call()
-        else:
-            price = self.put()
-
-        out = dict(
-            S1 = self.delta(call=call)['S1'] * self._S1 / price,
-            S2 = self.delta(call=call)['S2'] * self._S2 / price
-        )
-        return out
-
-    @docstring_from(GreeksFDM.gamma)
-    def gamma(self):
-        # same for both call and put options
-        fd1 = self._greeks._make_partial_der("S1", True, self, n=2)
-        fd2 = self._greeks._make_partial_der("S2", True, self, n=2)
-        
-        out = dict(
-            S1 = fd1(self._S1) * 1,
-            S2 = fd2(self._S2) * 1
-        )
-        # multiple by 1 to return float vs array for single element arrays. Multi-element arrays returned as normal
-        return out
-
-    @docstring_from(GreeksFDM.greeks)
-    def greeks(self, call: bool = True):
-        gk = {
-            "delta": self.delta(call),
-            "theta": self.theta(call),
-            "vega": self.vega(),
-            "rho": self.rho(call),
-            "lambda": self.lamb(call),
-            "gamma": self.gamma(),
-        }
-
-        return gk
 
     def get_params(self):
         return {
@@ -522,7 +474,7 @@ class BionomialMaxOption(BionomialSpreadAllTypes):
         self._u = _np.exp(self._mu1 * self._dt + self._sigma1 * _np.sqrt(self._dt))
         self._d = _np.exp(self._mu1 * self._dt - self._sigma1 * _np.sqrt(self._dt))
 
-        self._greeks = GreeksFDM(self)
+        self._greeks = _SpreadGreeks(self)
 
     def get_params(self):
         # need to override so that K2 and option isn't returned
@@ -656,7 +608,7 @@ class BionomialMinOption(BionomialSpreadAllTypes):
         self._u = _np.exp(self._mu1 * self._dt + self._sigma1 * _np.sqrt(self._dt))
         self._d = _np.exp(self._mu1 * self._dt - self._sigma1 * _np.sqrt(self._dt))
 
-        self._greeks = GreeksFDM(self)
+        self._greeks = _SpreadGreeks(self)
         
     def get_params(self):
         # need to override so that K2 and option isn't returned
@@ -789,7 +741,7 @@ class BionomialSpreadOption(BionomialSpreadAllTypes):
         self._u = _np.exp(self._mu1 * self._dt + self._sigma1 * _np.sqrt(self._dt))
         self._d = _np.exp(self._mu1 * self._dt - self._sigma1 * _np.sqrt(self._dt))
 
-        self._greeks = GreeksFDM(self)
+        self._greeks = _SpreadGreeks(self)
 
     def get_params(self):
         # need to override so that K2 and option isn't returned

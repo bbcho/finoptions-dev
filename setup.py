@@ -5,7 +5,7 @@ with open("README.md", encoding="utf-8") as fh:
 
 setuptools.setup(
     name="finoptions",
-    version="0.1.6",
+    version="0.1.7",
     author="Ben Cho",
     license="MIT",
     author_email="ben.cho@gmail.com",
