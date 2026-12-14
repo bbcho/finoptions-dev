@@ -1,11 +1,9 @@
-from ..base import GreeksFDM, Option as _Option
+from ..base import GreeksFDM, Option as _Option, _FDMOption
 from ..vanillaoptions import GBSOption as _GBSOption
 import numpy as _np
 from scipy.optimize import root_scalar as _root_scalar
 import sys as _sys
 import warnings as _warnings
-import numdifftools as _nd
-from ..utils import docstring_from
 
 
 class RollGeskeWhaleyOption(_Option):
@@ -347,50 +345,17 @@ class RollGeskeWhaleyOption(_Option):
         return sol
 
 
-class _AmericanApproxOption(_Option):
-    """Finite differences for American approximations with separate call and put prices."""
-
-    @docstring_from(GreeksFDM.delta)
-    def delta(self, call: bool = True):
-        return self._greeks.delta(call=call)
-
-    @docstring_from(GreeksFDM.theta)
-    def theta(self, call: bool = True):
-        return self._greeks.theta(call=call)
-
-    @docstring_from(GreeksFDM.rho)
-    def rho(self, call: bool = True):
-        return self._greeks.rho(call=call)
-
-    @docstring_from(GreeksFDM.lamb)
-    def lamb(self, call: bool = True):
-        return self._greeks.lamb(call=call)
-
+class _AmericanGreeks(GreeksFDM):
     def gamma(self, call: bool = True) -> float:
-        """Return the second spot derivative of the call price, or the put if call=False."""
-        fd = self._greeks._make_partial_der("S", call, self, n=2)
-        return float(fd(self._S))
+        return float(super().gamma(call))
 
-    def vega(self, call: bool = True) -> float:
-        """Return the volatility derivative of the call price, or the put if call=False."""
+    def _vega(self, wrt, sigma, call):
         # Preserve the call bump. A 10% bump can cross the put exercise boundary (#8).
-        step = self._sigma / 10 if call else self._sigma / 2000
-        fd = self._greeks._make_partial_der("sigma", call, self, n=1, step=step)
-        return float(fd(self._sigma))
-
-    def greeks(self, call: bool = True) -> dict:
-        """Return all six Greeks for the call by default, or the put if call=False."""
-        return {
-            "delta": self.delta(call),
-            "theta": self.theta(call),
-            "vega": self.vega(call),
-            "rho": self.rho(call),
-            "lambda": self.lamb(call),
-            "gamma": self.gamma(call),
-        }
+        step = sigma / 10 if call else sigma / 2000
+        return float(self._derivative(wrt, sigma, call, step=step))
 
 
-class BAWAmericanApproxOption(_AmericanApproxOption):
+class BAWAmericanApproxOption(_FDMOption):
     """
     Barone-Adesi and Whaley Approximation. Calculates the option price of an
     American call or put option on an underlying asset for a given cost-of-carry
@@ -441,7 +406,7 @@ class BAWAmericanApproxOption(_AmericanApproxOption):
 
         super().__init__(S, K, t, r, b, sigma)
 
-        self._greeks = GreeksFDM(self)
+        self._greeks = _AmericanGreeks(self)
 
     def _bawKc(self):
         # Newton Raphson algorithm to solve for the critical commodity
@@ -655,7 +620,7 @@ class BAWAmericanApproxOption(_AmericanApproxOption):
         return result
 
 
-class BSAmericanApproxOption(_AmericanApproxOption):
+class BSAmericanApproxOption(_FDMOption):
     """
     BSAmericanApproxOption evaluates American calls or puts on stocks, futures, and currencies
     due to the approximation method of Bjerksund and Stensland (1993)
@@ -705,37 +670,7 @@ class BSAmericanApproxOption(_AmericanApproxOption):
             raise TypeError("Arrays not supported as arguments for this option class")
 
         super().__init__(S, K, t, r, b, sigma)
-        self._greeks = GreeksFDM(self)
-
-        # override make_partial_der because call() and put() return dicts
-        self._greeks._make_partial_der = self._make_partial_der
-
-    def _make_partial_der(self, wrt, call, opt, **kwargs):
-        """
-        Create monad from Option methods call and put for use
-        in calculating the partial derivatives or greeks with
-        respect to wrt.
-        """
-        # need to override since call/put method return dicts.
-        def _func(x):
-            tmp = opt.copy()
-            tmp.set_param(wrt, x)
-            if call == True:
-                return tmp.call()["OptionPrice"]
-            else:
-                return tmp.put()["OptionPrice"]
-
-        fd = _nd.Derivative(_func, **kwargs)
-
-        return fd
-
-    @docstring_from(GreeksFDM.lamb)
-    def lamb(self, call: bool = True):
-        if call == True:
-            price = self.call()["OptionPrice"]
-        else:
-            price = self.put()["OptionPrice"]
-        return self.delta(call=call) * self._S / price
+        self._greeks = _AmericanGreeks(self)
 
     def call(self):
         """

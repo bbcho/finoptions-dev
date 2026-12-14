@@ -793,57 +793,31 @@ class MiltersenSchwartzOption(Option):
         -------
         float
         """
-        fd = self._greeks._make_partial_der("FT", call, self, n=1)
-
-        return fd(self._FT) * 1
+        return self._greeks._derivative("FT", self._FT, call)
 
     @docstring_from(GreeksFDM.theta)
     def theta(self, call: bool = True):
         return self._greeks.theta(call=call)
 
-    def vega(self):
-        """
-        Method to return vega greek for either call or put options using Finite Difference Methods.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        float
-        """
-        # same for both call and put options
-        fdS = self._greeks._make_partial_der("sigmaS", True, self, n=1)
-        fdE = self._greeks._make_partial_der("sigmaE", True, self, n=1)
-        fdF = self._greeks._make_partial_der("sigmaF", True, self, n=1)
+    def vega(self, call: bool = True) -> _np.ndarray:
+        """Return call or put vegas in sigmaS, sigmaE, sigmaF order."""
         result = _np.array(
-            (
-                fdS(self._sigmaS) * 1,
-                fdE(self._sigmaE) * 1,
-                fdF(self._sigmaF) * 1,
-            )
+            [
+                self._greeks._derivative("sigmaS", self._sigmaS, call),
+                self._greeks._derivative("sigmaE", self._sigmaE, call),
+                self._greeks._derivative("sigmaF", self._sigmaF, call),
+            ]
         )
+        return result.T if self._check_array(result[0]) else result
 
-        # if returning a multi-dim array because arrays were passed as inputs, transpose prior
-        # to returing results so that each element of the array input corresponds to a row
-        # in the result
-        if self._check_array(fdS(self._sigmaS) * 1) == True:
-            result = result.T
-
-        return result
-
-    def greeks(self, call: bool = True):
-        gk = {
+    def greeks(self, call: bool = True) -> dict:
+        return {
             "delta": self.delta(call),
             "theta": self.theta(call),
-            "vega": self.vega(),
+            "vega": self.vega(call),
             "lambda": self.lamb(call),
-            "gamma": self.gamma(),
-            # "CofC": self.c_of_c(call),
+            "gamma": self.gamma(call),
         }
-
-        return gk
 
     def lamb(self, call: bool = True):
         """
@@ -864,18 +838,6 @@ class MiltersenSchwartzOption(Option):
             price = self.put()
         return self.delta(call=call) * self._FT / price
 
-    def gamma(self):
-        """
-        Method to return gamma greek for either call or put options.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        float
-        """
-        # same for both call and put options
-        fd = self._greeks._make_partial_der("FT", True, self, n=2)
-        return fd(self._FT) * 1
+    def gamma(self, call: bool = True):
+        """Return the second futures price derivative for the selected side."""
+        return self._greeks._derivative("FT", self._FT, call, n=2)

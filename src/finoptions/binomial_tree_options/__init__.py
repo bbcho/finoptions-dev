@@ -1,11 +1,10 @@
-from ..base import GreeksFDM, Option as _Option
+from ..base import GreeksFDM, _FDMOption
 from ..vanillaoptions import GBSOption as _GBSOption
 import numpy as _np
 from scipy.optimize import root_scalar as _root_scalar
 import sys as _sys
 import warnings as _warnings
 import numdifftools as _nd
-from ..utils import docstring_from
 from matplotlib import pyplot as _plt
 
 
@@ -87,7 +86,7 @@ class TriTreePlotter:
             )
 
 
-class CRRBinomialTreeOption(_Option):
+class CRRBinomialTreeOption(_FDMOption):
     """
     Binomial models were first suggested by Cox, Ross and Rubinstein (1979), CRR,
     and then became widely used because of its intuition and easy implementation. Binomial trees are
@@ -270,34 +269,6 @@ class CRRBinomialTreeOption(_Option):
             print(out)
         else:
             return out
-
-    @docstring_from(GreeksFDM.delta)
-    def delta(self, call: bool = True):
-        return self._greeks.delta(call=call)
-
-    @docstring_from(GreeksFDM.theta)
-    def theta(self, call: bool = True):
-        return self._greeks.theta(call=call)
-
-    @docstring_from(GreeksFDM.vega)
-    def vega(self):
-        return self._greeks.vega()
-
-    @docstring_from(GreeksFDM.rho)
-    def rho(self, call: bool = True):
-        return self._greeks.rho(call=call)
-
-    @docstring_from(GreeksFDM.lamb)
-    def lamb(self, call: bool = True):
-        return self._greeks.lamb(call=call)
-
-    @docstring_from(GreeksFDM.gamma)
-    def gamma(self):
-        return self._greeks.gamma()
-
-    @docstring_from(GreeksFDM.greeks)
-    def greeks(self, call: bool = True):
-        return self._greeks.greeks(call=call)
 
     # fmt: off
     def _calc_price(self, z, n, type, tree):
@@ -650,34 +621,6 @@ class TrinomialTreeOption(CRRBinomialTreeOption):
         # fmt: on
 
         return out
-
-    @docstring_from(GreeksFDM.delta)
-    def delta(self, call: bool = True):
-        return self._greeks.delta(call=call)
-
-    @docstring_from(GreeksFDM.theta)
-    def theta(self, call: bool = True):
-        return self._greeks.theta(call=call)
-
-    @docstring_from(GreeksFDM.vega)
-    def vega(self):
-        return self._greeks.vega()
-
-    @docstring_from(GreeksFDM.rho)
-    def rho(self, call: bool = True):
-        return self._greeks.rho(call=call)
-
-    @docstring_from(GreeksFDM.lamb)
-    def lamb(self, call: bool = True):
-        return self._greeks.lamb(call=call)
-
-    @docstring_from(GreeksFDM.gamma)
-    def gamma(self):
-        return self._greeks.gamma()
-
-    @docstring_from(GreeksFDM.greeks)
-    def greeks(self, call: bool = True):
-        return self._greeks.greeks(call=call)
 
     def _reshape(self, tr, n):
         out = _np.zeros((2 * n - 1, n))
