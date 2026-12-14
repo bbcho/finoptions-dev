@@ -43,7 +43,7 @@ class BiTreePlotter:
         max = p[0]
         if max > 0:
             a = _np.arange(max, -max + step, step)
-            return int(_np.where(a == p[1])[0])
+            return _np.where(a == p[1])[0].item()
         else:
             return 0
 

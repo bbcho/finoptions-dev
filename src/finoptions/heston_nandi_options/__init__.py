@@ -192,7 +192,7 @@ def _fHN(phi, const, lamb, omega, alpha, beta, gamma, S, K, t, r, real=True):
     lamb = -1 / 2
     sigma2 = (omega + alpha) / (1 - beta - alpha * gamma ** 2)
     # Function to be integrated:
-    cphi0 = phi * _np.array([1j])
+    cphi0 = phi * 1j
     cphi = cphi0 + const
     a = cphi * r
     b = lamb * cphi + cphi * cphi / 2
@@ -213,7 +213,7 @@ def _fHN(phi, const, lamb, omega, alpha, beta, gamma, S, K, t, r, real=True):
 
 def _fdeltaHN(phi, const, lamb, omega, alpha, beta, gamma, S, K, t, r):
     # Function to be integrated:
-    cphi0 = phi * _np.array([1j])
+    cphi0 = phi * 1j
     cphi = cphi0 + const
     fdelta = cphi * _fHN(phi, const, lamb, omega, alpha, beta, gamma, S, K, t, r, real=False) / S
 
@@ -223,7 +223,7 @@ def _fdeltaHN(phi, const, lamb, omega, alpha, beta, gamma, S, K, t, r):
 
 def _fgammaHN(phi, const, lamb, omega, alpha, beta, gamma, S, K, t, r):
     # Function to be integrated:
-    cphi0 = phi * _np.array([1j])
+    cphi0 = phi * 1j
     cphi = cphi0 + const
     fgamma = (
         cphi * (cphi - 1) * _fHN(phi, const, lamb, omega, alpha, beta, gamma, S, K, t, r, real=False) / S ** 2

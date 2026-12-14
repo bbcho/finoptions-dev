@@ -347,7 +347,50 @@ class RollGeskeWhaleyOption(_Option):
         return sol
 
 
-class BAWAmericanApproxOption(_Option):
+class _AmericanApproxOption(_Option):
+    """Finite differences for American approximations with separate call and put prices."""
+
+    @docstring_from(GreeksFDM.delta)
+    def delta(self, call: bool = True):
+        return self._greeks.delta(call=call)
+
+    @docstring_from(GreeksFDM.theta)
+    def theta(self, call: bool = True):
+        return self._greeks.theta(call=call)
+
+    @docstring_from(GreeksFDM.rho)
+    def rho(self, call: bool = True):
+        return self._greeks.rho(call=call)
+
+    @docstring_from(GreeksFDM.lamb)
+    def lamb(self, call: bool = True):
+        return self._greeks.lamb(call=call)
+
+    def gamma(self, call: bool = True) -> float:
+        """Return the second spot derivative of the call price, or the put if call=False."""
+        fd = self._greeks._make_partial_der("S", call, self, n=2)
+        return float(fd(self._S))
+
+    def vega(self, call: bool = True) -> float:
+        """Return the volatility derivative of the call price, or the put if call=False."""
+        # Preserve the call bump. A 10% bump can cross the put exercise boundary (#8).
+        step = self._sigma / 10 if call else self._sigma / 2000
+        fd = self._greeks._make_partial_der("sigma", call, self, n=1, step=step)
+        return float(fd(self._sigma))
+
+    def greeks(self, call: bool = True) -> dict:
+        """Return all six Greeks for the call by default, or the put if call=False."""
+        return {
+            "delta": self.delta(call),
+            "theta": self.theta(call),
+            "vega": self.vega(call),
+            "rho": self.rho(call),
+            "lambda": self.lamb(call),
+            "gamma": self.gamma(call),
+        }
+
+
+class BAWAmericanApproxOption(_AmericanApproxOption):
     """
     Barone-Adesi and Whaley Approximation. Calculates the option price of an
     American call or put option on an underlying asset for a given cost-of-carry
@@ -611,51 +654,8 @@ class BAWAmericanApproxOption(_Option):
 
         return result
 
-    @docstring_from(GreeksFDM.delta)
-    def delta(self, call: bool = True):
-        return self._greeks.delta(call=call)
 
-    @docstring_from(GreeksFDM.theta)
-    def theta(self, call: bool = True):
-        return self._greeks.theta(call=call)
-
-    @docstring_from(GreeksFDM.rho)
-    def rho(self, call: bool = True):
-        return self._greeks.rho(call=call)
-
-    @docstring_from(GreeksFDM.lamb)
-    def lamb(self, call: bool = True):
-        return self._greeks.lamb(call=call)
-
-    @docstring_from(GreeksFDM.gamma)
-    def gamma(self):
-        return self._greeks.gamma()
-
-    @docstring_from(GreeksFDM.greeks)
-    def greeks(self, call: bool = True):
-        # need to override so that the overridden vega is used
-        gk = {
-            "delta": self.delta(call),
-            "theta": self.theta(call),
-            "vega": self.vega(),
-            "rho": self.rho(call),
-            "lambda": self.lamb(call),
-            "gamma": self.gamma(),
-        }
-
-        return gk
-
-    @docstring_from(GreeksFDM.vega)
-    def vega(self):
-        # same for both call and put options
-        # over-rode parent class vega as it is unstable for larger step sizes of sigma.
-        fd = self._greeks._make_partial_der(
-            "sigma", True, self, n=1, step=self._sigma / 10
-        )
-        return float(fd(self._sigma))
-
-
-class BSAmericanApproxOption(_Option):
+class BSAmericanApproxOption(_AmericanApproxOption):
     """
     BSAmericanApproxOption evaluates American calls or puts on stocks, futures, and currencies
     due to the approximation method of Bjerksund and Stensland (1993)
@@ -729,36 +729,6 @@ class BSAmericanApproxOption(_Option):
 
         return fd
 
-    @docstring_from(GreeksFDM.delta)
-    def delta(self, call: bool = True):
-        return self._greeks.delta(call=call)
-
-    @docstring_from(GreeksFDM.theta)
-    def theta(self, call: bool = True):
-        return self._greeks.theta(call=call)
-
-    @docstring_from(GreeksFDM.rho)
-    def rho(self, call: bool = True):
-        return self._greeks.rho(call=call)
-
-    @docstring_from(GreeksFDM.gamma)
-    def gamma(self):
-        return self._greeks.gamma()
-
-    @docstring_from(GreeksFDM.greeks)
-    def greeks(self, call: bool = True):
-        # need to override so that the overridden lamb is used
-        gk = {
-            "delta": self.delta(call),
-            "theta": self.theta(call),
-            "vega": self.vega(),
-            "rho": self.rho(call),
-            "lambda": self.lamb(call),
-            "gamma": self.gamma(),
-        }
-
-        return gk
-
     @docstring_from(GreeksFDM.lamb)
     def lamb(self, call: bool = True):
         if call == True:
@@ -766,12 +736,6 @@ class BSAmericanApproxOption(_Option):
         else:
             price = self.put()["OptionPrice"]
         return self.delta(call=call) * self._S / price
-
-    @docstring_from(GreeksFDM.vega)
-    def vega(self):
-        # same for both call and put options, overriden as it needs smaller step sizes
-        fd = self._make_partial_der("sigma", True, self, n=1, step=self._sigma / 10)
-        return fd(self._sigma) * 1
 
     def call(self):
         """

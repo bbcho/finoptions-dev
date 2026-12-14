@@ -1,13 +1,13 @@
 import setuptools
 
-with open("README.md", "r") as fh:
+with open("README.md", encoding="utf-8") as fh:
     long_description = fh.read()
 
 setuptools.setup(
     name="finoptions",
-    version="0.1.5",
+    version="0.1.6",
     author="Ben Cho",
-    license="MIT License",  # Chose a license from here: https://help.github.com/articles/licensing-a-repository
+    license="MIT",
     author_email="ben.cho@gmail.com",
     description="Energy derivatives (futures, options etc...)",
     long_description=long_description,
@@ -27,15 +27,23 @@ setuptools.setup(
         "Products",
     ],
     url="https://github.com/bbcho/finoptions-dev",
-    # download_url="https://github.com/bbcho/finoptions-dev/archive/refs/heads/main.zip",
-    install_requires=["scipy>=1.7", "numpy", "numdifftools", "matplotlib"],
+    install_requires=[
+        "numpy>=2.0; python_version >= '3.10'",
+        "scipy>=1.13; python_version >= '3.10'",
+        "numdifftools>=0.11.2; python_version >= '3.10'",
+        "matplotlib>=3.9; python_version >= '3.10'",
+        "numpy>=1.21.6; python_version < '3.10'",
+        "scipy>=1.7.3; python_version < '3.10'",
+        "numdifftools>=0.9.41; python_version < '3.10'",
+        "matplotlib>=3.5.3; python_version < '3.10'",
+    ],
+    extras_require={"test": ["pytest>=7", "pandas>=1.3.5"]},
     include_package_data=True,
     classifiers=[
-        "Development Status :: 3 - Alpha",  # Chose either "3 - Alpha", "4 - Beta" or "5 - Production/Stable" as the current state of your package
-        "License :: OSI Approved :: MIT License",
+        "Development Status :: 3 - Alpha",
         "Programming Language :: Python :: 3",
         "Operating System :: OS Independent",
         "Intended Audience :: Financial and Insurance Industry",
     ],
-    python_requires=">=3.6",
+    python_requires=">=3.7",
 )
