@@ -74,6 +74,54 @@ option.gamma(call=False)  # 0.047562...
 option.vega(call=False)   # 10.5590...
 ```
 
+### Exotic Options
+
+Use scalar inputs, annual rates and volatility in decimal form, and dates in years
+from today. Each model supports `call()`, `put()`, `summary()` and `greeks(call=False)`
+for put sensitivities. Greeks default to the call.
+
+```python
+from finoptions.exotic_options import (
+    HolderExtendibleOption, LevyAsianApproxOption, RatchetOption, TimeSwitchOption,
+)
+
+asian = LevyAsianApproxOption(S=100, K=105, t=0.5, T=0.75, r=0.10, b=0.05, sigma=0.15, SA=100)
+ratchet = RatchetOption(S=60, alpha=1.1, starts=[0.5, 0.75], ends=[0.75, 1],
+                        r=0.08, b=0.04, sigma=0.30)
+switch = TimeSwitchOption(S=100, K=110, t=1, r=0.06, b=0.06, sigma=0.26, A=5, dt=1/365)
+holder = HolderExtendibleOption(S=100, K1=100, K2=105, t1=0.5, t2=0.75,
+                                r=0.08, b=0.08, sigma=0.25, A=1)
+
+asian.call()                # 0.3565
+ratchet.call()              # 3.2132
+switch.call()               # 1.3750
+holder.call()               # 9.4233 today
+holder.decision_value(100)  # 2.7292 at t1 if spot is 100
+```
+
+- **Levy Asian** approximates a continuous arithmetic average. `T` is the full
+  averaging period, `t` is time remaining and `SA` is the realized average over
+  the elapsed portion. Use `SA=0` at inception. Zero carry is supported.
+- **Ratchet** prices a strip of forward-start options. Each strike is `alpha`
+  times spot at its start. Pair each fixing in `starts` with a later payment
+  in `ends`. Rmetrics 3042.80 calls these arrays `Time2` and `time1`, respectively.
+- **Time switch** pays `A * dt` at maturity for each observation above the strike
+  for a call or below it for a put. Set `m` to the number of past hits for that
+  side. Future observations run from `dt` through `t` in whole intervals.
+- **Holder extendible** lets the holder exercise, lapse or pay `A` at `t1` to
+  extend to `t2` with strike `K2`. The R function gives the decision value at
+  `t1`. Python integrates that decision over future spot prices for today's
+  premium. For the example above, both integration and a binomial calculation
+  give 9.4233, differing from 9.4029 in Haug (2nd ed., section 4.14.1).
+
+Theta is the annualized price change at unchanged spot over the smaller of one
+trading day and half the time to the next event. It rolls all dates together
+and includes new Asian observations at spot. Elasticity is undefined (`NaN`)
+at zero price. These four models use a smooth normal CDF to avoid spurious
+gamma near the strike. This can change the last decimal places compared with
+Rmetrics. R is only needed to regenerate the reference cases in
+`pytest/foptions_exotics.R`.
+
 ### Garch Options
 - The Heston-Nandi Garch Option Model
 
