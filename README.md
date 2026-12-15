@@ -86,6 +86,36 @@ option.vega(call=False)   # 10.5590...
 ### Spread Options
 - Rubinstein Binomial Tree Generic Spread Option Model
 
+#### Exchange options
+
+A call receives `Q1` units of asset 1 and pays `Q2` units of asset 2. A put
+reverses the exchange. This follows Rmetrics [fExoticOptions](https://github.com/cran/fExoticOptions/tree/3042.80)
+and Haug (2nd ed., sections 5.4 and 5.5). Tree payoff 7 uses the opposite direction,
+so its put corresponds to the exchange call.
+
+```python
+from finoptions.spread_options import AmericanExchangeOption, EuropeanExchangeOption
+
+market = dict(S1=22, S2=20, t=0.1, r=0.1, b1=0.04, b2=0.06,
+              sigma1=0.2, sigma2=0.25, rho=-0.5)
+option = EuropeanExchangeOption(**market)
+option.call()  # 2.2827 (Margrabe)
+option.put()   # 0.3344
+option.greeks(call=False)  # Put Greeks, including delta, gamma and vega for each leg
+AmericanExchangeOption(**market).call()  # 2.2902 (Bjerksund and Stensland, 1993)
+```
+
+Use positive scalar prices, volatilities, quantities (both default to one) and
+time in years. Correlation must lie in [-1, 1]. Equal volatilities at correlation
+one give zero relative volatility and raise `ValueError`.
+
+The American approximation can give a price below immediate exercise value,
+as in Rmetrics. Compare it with the payoff before using it to decide whether
+to exercise. Pricing raises `ArithmeticError` for a negative or nonfinite price
+or an exercise trigger below the strike, which can occur at very low relative
+volatility. R is only needed to regenerate the reference values in
+`pytest/foptions_exchange.R`.
+
 #### Bionomial Tree Spread Options
 - Maximum Spread Option Model
 - Minimum Spread Option Model
